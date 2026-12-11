@@ -5,6 +5,9 @@ const svgNs='http://www.w3.org/2000/svg';
 const displayNumber=new Intl.NumberFormat('en',{maximumFractionDigits:3});
 const format=value=>typeof value==='number'?(Math.abs(value)>0&&Math.abs(value)<.001?value.toExponential(2):displayNumber.format(value)):value;
 let selected=null, values={}, categoryFilter=-1, frame=0;
+const baselines=new Map();
+let sweepCache=null;
+const resultCharts=(model, inputs)=>[model.compute(inputs)].flat();
 
 function element(tag,text,className){
     const node=document.createElement(tag);
@@ -84,6 +87,87 @@ $('copy').onclick=async()=>{
     }
 };
 
+function updateBaselineStatus(){
+    const baseline=baselines.get(selected.id);
+    $('restore-baseline').disabled=!baseline;
+    $('clear-baseline').disabled=!baseline;
+    const changed=baseline?selected.controls.filter(spec=>values[spec.id]!==baseline.values[spec.id]).length:0;
+    $('baseline-status').textContent=baseline
+        ? 'Baseline pinned · '+changed+' of '+selected.controls.length+' inputs differ'
+        : 'Pin a baseline to overlay curves and compare metrics.';
+}
+
+$('pin-baseline').onclick=()=>{
+    baselines.set(selected.id,{values:{...values},charts:resultCharts(selected,values)});
+    renderResults();
+};
+$('restore-baseline').onclick=()=>{
+    values={...baselines.get(selected.id).values};
+    makeControls();
+    renderResults();
+};
+$('clear-baseline').onclick=()=>{
+    baselines.delete(selected.id);
+    renderResults();
+};
+
+function initSensitivity(){
+    $('sweep-chart').replaceChildren();
+    $('sweep-input').replaceChildren(...selected.controls.map(spec=>new Option(
+        spec.label+(spec.unit?' ('+spec.unit+')':''),spec.id)));
+    $('sweep-metric').replaceChildren();
+    sweepCache=null;
+}
+
+$('sensitivity').ontoggle=()=>{
+    if(selected&&$('sensitivity').open)renderSensitivity(resultCharts(selected,values));
+};
+$('sweep-input').onchange=$('sweep-metric').onchange=()=>{
+    renderSensitivity(resultCharts(selected,values));
+};
+
+function renderSensitivity(charts){
+    if(!$('sensitivity').open)return;
+    const candidates=charts.flatMap((plot,index)=>plot.stats
+        .filter(metric=>typeof metric.value==='number').map(metric=>({metric,index,key:index+'-'+metric.name})));
+    const picker=$('sweep-metric');
+    const oldValue=picker.value;
+    const options=candidates.map(({metric,index,key})=>new Option(
+        (charts[index].title?charts[index].title+' · ':'')+metric.name,key));
+    picker.replaceChildren(...options);
+    if(candidates.some(candidate=>candidate.key===oldValue))picker.value=oldValue;
+    const target=candidates.find(candidate=>candidate.key===picker.value);
+    if(!target){
+        $('sweep-chart').replaceChildren(element('p','No numeric output is available at the current inputs.'));
+        return;
+    }
+    const spec=selected.controls.find(input=>input.id===$('sweep-input').value);
+    const axis=spec.label+(spec.unit?' ('+spec.unit+')':'');
+    const output=target.metric.name+(target.metric.unit?' ('+target.metric.unit+')':'');
+    const fixed={...values};
+    delete fixed[spec.id];
+    const key=JSON.stringify([selected.id,spec.id,target.key,fixed]);
+    if(sweepCache?.key!==key){
+        const steps=Math.max(1,Math.round((spec.max-spec.min)/spec.step));
+        const count=Math.min(40,steps);
+        const points=Array.from({length:count+1},(_,i)=>{
+            const x=Number(clamp(spec.min+Math.round(i*steps/count)*spec.step,spec.min,spec.max).toPrecision(12));
+            const plots=resultCharts(selected,{...values,[spec.id]:x});
+            const value=plots[target.index]?.stats.find(metric=>metric.name===target.metric.name)?.value;
+            return [x,Number.isFinite(value)?value:null];
+        });
+        sweepCache={key,points};
+    }
+    const points=sweepCache.points;
+    const finite=points.flatMap(([,y])=>Number.isFinite(y)?[y]:[]);
+    const stats=finite.length?[stat('Sampled minimum',Math.min(...finite),target.metric.unit),
+        stat('Sampled maximum',Math.max(...finite),target.metric.unit),stat('Valid samples',finite.length,'/ '+points.length)]:[];
+    const result=chart(axis,output,[{name:'One-at-a-time sweep',points},
+        {name:'Current input',points:[[values[spec.id],target.metric.value]],scatter:true}],stats,
+        {title:'Sensitivity · '+target.metric.name,emptyMessage:'No finite samples in this sweep.'});
+    $('sweep-chart').replaceChildren(renderPlot(result,'sensitivity',2));
+}
+
 function makeControls(){
     $('controls').replaceChildren();
     for(const spec of selected.controls){
@@ -135,6 +219,7 @@ function openFromHash(){
     $('library').hidden=!!selected;
     $('explorer').hidden=!selected;
     if(!selected){
+        $('sweep-chart').replaceChildren();
         document.title='Seismic Explorers';
         renderCatalog();
         return;
@@ -153,6 +238,7 @@ function openFromHash(){
     $('method-source').href=selected.reference;
     $('copy-status').textContent='';
     makeControls();
+    initSensitivity();
     renderResults();
     $('explorer-title').focus({preventScroll:true});
     window.scrollTo(0,0);
@@ -186,7 +272,8 @@ function downloadCsv(chart,index){
     const url=URL.createObjectURL(new Blob([rows.join('\n')+'\n'],{type:'text/csv;charset=utf-8'}));
     const anchor=element('a');
     anchor.href=url;
-    anchor.download=selected.id+(index?'-'+(index+1):'')+'.csv';
+    const suffix=index==='sensitivity'?'-sensitivity':index?'-'+(index+1):'';
+    anchor.download=selected.id+suffix+'.csv';
     anchor.click();
     setTimeout(()=>URL.revokeObjectURL(url),1000);
 }
@@ -241,14 +328,15 @@ function renderPlot(result,index,total){
     plot.append(drawing);
     const legend=element('div',undefined,'legend');
     for(const [i,curve] of result.series.entries()){
-        const color=colors[i%colors.length];
+        const color=colors[(curve.colorIndex??i)%colors.length];
         const key=element('span',curve.name);
         key.style.setProperty('--series',color);
+        if(curve.baseline)key.classList.add('baseline-key');
         legend.append(key);
         if(curve.scatter){
             const pointGroup=svg('g',{fill:color,'fill-opacity':curve.points.length>10?.58:1});
             for(const pt of curve.points.filter(point=>point.every(Number.isFinite))){
-                pointGroup.append(svg('circle',{cx:px(pt[0]),cy:py(pt[1]),r:curve.points.length>10?2:4}));
+                pointGroup.append(svg('circle',{cx:px(pt[0]),cy:py(pt[1]),r:curve.points.length>10?2:4,...(curve.baseline?{fill:'none',stroke:color}: {})}));
             }
             drawing.append(pointGroup);
         }else{
@@ -258,7 +346,7 @@ function renderPlot(result,index,total){
                 path+=(start?'M':'L')+px(x).toFixed(2)+' '+py(y).toFixed(2)+' ';
                 start=false;
             }
-            drawing.append(svg('path',{d:path,fill:'none',stroke:color,'stroke-width':2,'stroke-linejoin':'round'}));
+            drawing.append(svg('path',{d:path,fill:'none',stroke:color,'stroke-width':2,'stroke-linejoin':'round',...(curve.baseline?{'stroke-dasharray':'5 4','stroke-opacity':.7}:{})}));
         }
     }
     if(!all.length&&result.emptyMessage){
@@ -307,7 +395,13 @@ function renderPlot(result,index,total){
         const list=element('dl',undefined,'metrics');
         for(const metric of result.stats){
             const group=element('div');
-            group.append(element('dt',metric.name),element('dd',format(metric.value)+(metric.unit?' '+metric.unit:'')));
+            const value=element('dd',format(metric.value)+(metric.unit?' '+metric.unit:''));
+            const baseline=result.baselineStats?.find(item=>item.name===metric.name);
+            if(baseline&&Number.isFinite(baseline.value)&&Number.isFinite(metric.value)&&baseline.unit===metric.unit){
+                const delta=metric.value-baseline.value;
+                value.append(element('small','Baseline '+format(baseline.value)+' · Δ '+(delta>0?'+':'')+format(delta),'metric-baseline'));
+            }
+            group.append(element('dt',metric.name),value);
             list.append(group);
         }
         section.append(list);
@@ -316,9 +410,18 @@ function renderPlot(result,index,total){
 }
 
 function renderResults(){
-    const computed=selected.compute(values);
-    const results=Array.isArray(computed)?computed:[computed];
-    $('charts').replaceChildren(...results.map((chart,index)=>renderPlot(chart,index,results.length)));
+    const results=resultCharts(selected,values);
+    const baseline=baselines.get(selected.id);
+    const compared=results.map((plot,index)=>{
+        const pinned=baseline?.charts[index];
+        if(!pinned||pinned.x!==plot.x||pinned.y!==plot.y)return plot;
+        const ghost=pinned.series.map((curve,colorIndex)=>({...curve,colorIndex,baseline:true,name:curve.name+' · baseline'}));
+        return {...plot,series:[...plot.series,...ghost],baselineStats:pinned.stats,
+            xRange:null,yRange:null};
+    });
+    updateBaselineStatus();
+    $('charts').replaceChildren(...compared.map((plot,index)=>renderPlot(plot,index,results.length)));
+    renderSensitivity(results);
 }
 window.addEventListener('resize',queueRender);
 window.addEventListener('hashchange',openFromHash);

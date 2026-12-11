@@ -1,6 +1,6 @@
 # Explorer reference
 
-Each explorer is listed by subject with its model, assumptions, and default controls. Search for its title in the offline application. The route ID is the text after `#` in its scenario link.
+Each explorer is listed by subject with its model, assumptions, and default controls. Search for its title in the web application. The route ID is the text after `#` in its scenario link.
 
 [User guide](guide.md) · [Build and publication](deployment.md)
 
@@ -108,6 +108,38 @@ A horizontal interface in a homogeneous isotropic medium. A bisection solver enf
 | Offset of interest (m) | 2600 | 0 to 5500 |
 
 Route ID `converted-wave-moveout` · [Technical reference](https://wiki.seg.org/wiki/Seismic_Data_Analysis)
+
+### OBN Dual-Sensor Noise and Leakage
+
+Compare fixed PZ summation with minimum-noise weights under calibration error.
+
+Unit-sum generalized least-squares weights minimize output noise variance for a real, frequency-independent noise covariance. The modeled residual combines receiver gain and phase mismatch with a normalized water-column reverberation proxy. Minimum-noise weighting does not impose downgoing cancellation.
+
+| Parameter | Default | Range |
+| --- | ---: | --- |
+| Vertical sensor gain error (%) | 15 | -40 to 40 |
+| Vertical sensor timing error (ms) | 2 | -12 to 12 |
+| Pressure noise RMS | 0.12 | 0.01 to 0.5 |
+| Vertical noise RMS | 0.22 | 0.01 to 0.5 |
+| Noise correlation | 0.25 | -0.9 to 0.9 |
+| Water depth (m) | 250 | 50 to 2500 |
+
+Route ID `dual-sensor-noise` · [Technical reference](https://wiki.seg.org/wiki/Seismic_Data_Analysis)
+
+### Stratified Water-Column Ray Tracing
+
+Trace a refracted source-to-node ray and quantify timing error from a straight-path assumption.
+
+Conserved horizontal slowness and Snell’s law across 64 constant-speed sublayers. The solver finds a monotonic transmitted ray by bisection. The straight reference uses the midpoint speed. Reflections and turning branches are omitted.
+
+| Parameter | Default | Range |
+| --- | ---: | --- |
+| Node depth (m) | 1500 | 100 to 4000 |
+| Maximum offset (m) | 3500 | 100 to 5000 |
+| Surface velocity (m/s) | 1500 | 1450 to 1570 |
+| Vertical velocity gradient (m/s/km) | 25 | -55 to 55 |
+
+Route ID `stratified-ray-tracing` · [Technical reference](https://wiki.seg.org/wiki/Seismic_Data_Analysis)
 
 ## Seismic processing
 
@@ -245,6 +277,54 @@ A primary plus a finite geometric train is filtered by 1−âz⁻ᵀ. Exact matc
 
 Route ID `predictive-decon` · [Technical reference](https://wiki.seg.org/wiki/Seismic_Data_Analysis)
 
+### Regularized Marine Deghosting
+
+Quantify notch recovery, inverse gain and noise amplification under depth mismatch.
+
+For a pressure ghost H=1−exp(−iωτ), the stabilized inverse is Ĥ*/(|Ĥ|²+λ). This model shows the magnitude of H times that inverse and the corresponding noise gain. Exact notch energy remains unresolved.
+
+| Parameter | Default | Range |
+| --- | ---: | --- |
+| True receiver depth (m) | 12 | 2 to 45 |
+| Assumed depth error (%) | 8 | -35 to 35 |
+| Emergence angle (°) | 25 | 0 to 65 |
+| Water velocity (m/s) | 1500 | 1420 to 1580 |
+| Diagonal loading | 0.035 | 0.001 to 0.3 |
+
+Route ID `regularized-deghosting` · [Technical reference](https://wiki.seg.org/wiki/Seismic_Data_Analysis)
+
+### Constant-Q Dispersion and Stabilized Compensation
+
+Separate attenuation, phase dispersion and amplification limits for inverse-Q processing.
+
+Uses exp(−πft/Q) for amplitude and the first-order constant-Q log-frequency phase term under an exp(−iωt) propagation convention. Gain is capped independently of phase. The residual is the recovered amplitude relative to the input.
+
+| Parameter | Default | Range |
+| --- | ---: | --- |
+| Quality factor Q | 65 | 12 to 200 |
+| Propagation time (s) | 1.8 | 0.2 to 4 |
+| Phase reference frequency (Hz) | 30 | 10 to 80 |
+| Compensation gain cap (dB) | 18 | 3 to 45 |
+
+Route ID `q-compensation` · [Technical reference](https://doi.org/10.1029/JB084iB09p04737)
+
+### Layered Reflection and Internal Multiples
+
+Compare the full normal-incidence slab response against a primary-only approximation.
+
+The pressure reflection coefficient is (r₀₁ + r₁₂z)/(1 + r₀₁r₁₂z), with two-way propagation z = exp(−iωτ−πfτ/Q). The primary approximation keeps the top reflection and the first transmitted base reflection. The loss term omits phase dispersion.
+
+| Parameter | Default | Range |
+| --- | ---: | --- |
+| Upper impedance (MRayl) | 4.5 | 2 to 15 |
+| Layer impedance (MRayl) | 8 | 2 to 15 |
+| Lower impedance (MRayl) | 5 | 2 to 18 |
+| Layer thickness (m) | 25 | 2 to 180 |
+| Layer velocity (m/s) | 2700 | 1400 to 5500 |
+| Layer quality factor | 80 | 15 to 300 |
+
+Route ID `layered-reverberation` · [Technical reference](https://wiki.seg.org/wiki/Seismic_Data_Analysis)
+
 ## Seismic imaging
 
 ### Diffraction and Migration
@@ -365,6 +445,38 @@ The lateral impulse response is the inverse Fourier transform of an ideal two-wa
 | Cosine taper blend (%) | 70 | 0 to 100 |
 
 Route ID `imaging-psf` · [Technical reference](https://wiki.seg.org/wiki/Seismic_Data_Analysis)
+
+### VTI Nonhyperbolic Moveout
+
+Estimate long-offset residuals from a VTI perturbation and compare them against hyperbolic moveout.
+
+Uses the Alkhalifah–Tsvankin rational nonhyperbolic approximation for horizontally layered VTI media. The phase metric is signed and unwrapped. The quarter period is a coherency reference.
+
+| Parameter | Default | Range |
+| --- | ---: | --- |
+| Two-way zero-offset time (s) | 1.5 | 0.4 to 4 |
+| NMO velocity (m/s) | 2550 | 1500 to 5000 |
+| Anellipticity η | 0.12 | 0 to 0.4 |
+| Maximum offset (m) | 6000 | 500 to 11000 |
+| Dominant frequency (Hz) | 30 | 10 to 80 |
+
+Route ID `vti-moveout` · [Technical reference](https://doi.org/10.1190/1.1443888)
+
+### FWI Misfit and Cycle Skipping
+
+Inspect how bandwidth and low-frequency content modify time-shift objective minima.
+
+A pure time shift of an energy-normalized waveform gives misfit 1−autocorrelation. Gaussian spectral lobes yield Gaussian-enveloped cosines. This is a single-arrival objective experiment and omits wave-equation modeling and multipathing.
+
+| Parameter | Default | Range |
+| --- | ---: | --- |
+| Low-band center (Hz) | 5 | 2 to 20 |
+| High-band center (Hz) | 28 | 20 to 65 |
+| Low-band energy (%) | 30 | 0 to 100 |
+| Fractional Gaussian bandwidth (%) | 18 | 5 to 55 |
+| Trial residual shift (ms) | 55 | -350 to 350 |
+
+Route ID `fwi-cycle-skipping` · [Technical reference](https://wiki.seg.org/wiki/Seismic_Data_Analysis)
 
 ## Rock physics
 
@@ -491,6 +603,24 @@ Variational bounds for two well-ordered, isotropic elastic phases. The Hill aver
 
 Route ID `hashin-shtrikman` · [Technical reference](https://wiki.seg.org/wiki/Rock_physics)
 
+### Backus VTI and Directional Velocity
+
+Upscale two alternating isotropic layers and solve the VTI Christoffel eigenproblem.
+
+Backus averaging assumes horizontal layers thin relative to wavelength. The symmetric Christoffel matrix gives qP, qSV and SH phase velocities. The calculation does not approximate phase velocity with weak-anisotropy kinematics.
+
+| Parameter | Default | Range |
+| --- | ---: | --- |
+| Layer 1 Vp (m/s) | 3000 | 2000 to 5000 |
+| Layer 1 Vs / Vp | 0.52 | 0.3 to 0.65 |
+| Layer 1 density (g/cm³) | 2.25 | 1.8 to 3 |
+| Layer 2 Vp (m/s) | 4200 | 2000 to 5500 |
+| Layer 2 Vs / Vp | 0.56 | 0.3 to 0.65 |
+| Layer 2 density (g/cm³) | 2.55 | 1.8 to 3 |
+| Layer 2 fraction (%) | 45 | 0 to 100 |
+
+Route ID `backus-vti` · [Technical reference](https://doi.org/10.1029/JZ067i011p04427)
+
 ## Reservoir characterization
 
 ### Thin-Bed Tuning
@@ -612,3 +742,38 @@ Two-term linear inversion R=A+B sin²θ. Standard errors come from σ²(XᵀX)�
 | Amplitude noise standard deviation | 0.025 | 0.002 to 0.15 |
 
 Route ID `avo-inversion-design` · [Technical reference](https://wiki.seg.org/wiki/Seismic_Data_Analysis)
+
+### Bayesian AVO Intercept and Gradient
+
+Inspect posterior trade-offs under correlated angle noise and a geological prior.
+
+Gaussian two-term AVO with AR(1) noise, whitened by first differences and weighted by the innovation variance. Priors are zero-centered and independent, with intercept SD 0.15. The 95% ellipse is conditional on the model and excludes the imposed systematic bias from its noise term.
+
+| Parameter | Default | Range |
+| --- | ---: | --- |
+| Near angle (°) | 5 | 0 to 20 |
+| Far angle (°) | 38 | 22 to 55 |
+| Angle samples | 17 | 4 to 41 |
+| Amplitude noise SD | 0.025 | 0.005 to 0.1 |
+| Adjacent noise correlation | 0.45 | 0 to 0.95 |
+| Gradient prior SD | 0.2 | 0.02 to 0.6 |
+| Far-angle amplitude bias | 0.025 | -0.1 to 0.1 |
+
+Route ID `avo-posterior` · [Technical reference](https://wiki.seg.org/wiki/Seismic_Data_Analysis)
+
+### CO₂ Substitution and Seismic Detectability
+
+Evaluate acoustic impedance and Vp/Vs sensitivity to CO₂ saturation and mixing geometry.
+
+Gassmann fluid substitution with fixed quartz mineral modulus, frame moduli and fluid densities. Wood mixing gives the uniform limit. Hill averaging of the saturated P-wave moduli gives a patchy limit at constant shear modulus. Pressure and temperature dependence are not simulated.
+
+| Parameter | Default | Range |
+| --- | ---: | --- |
+| Porosity (%) | 24 | 8 to 36 |
+| Dry bulk modulus (GPa) | 9 | 4 to 24 |
+| Dry shear modulus (GPa) | 7 | 3 to 18 |
+| Brine modulus (GPa) | 2.5 | 2 to 3 |
+| CO₂ modulus (GPa) | 0.08 | 0.03 to 0.25 |
+| CO₂ saturation (%) | 30 | 0 to 100 |
+
+Route ID `co2-rock-physics` · [Technical reference](https://wiki.seg.org/wiki/Seismic_Data_Analysis)

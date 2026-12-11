@@ -13,7 +13,9 @@ Commit the edited sources and generated HTML together.
 
 ## GitHub Pages
 
-The [official website](https://amham2018.github.io/SeisModel-Studio/explorers/) is published from `explorers/index.html` on the `main` branch of [SeisModel Studio](https://github.com/amham2018/SeisModel-Studio). After rebuilding this repository's `index.html`, update that copy in the publishing repository and commit it to `main`. Wait for the Pages deployment and check the library and an explorer on the live site.
+Publish from this repository, **amham2018/Explorers**. In [GitHub Pages settings](https://github.com/amham2018/Explorers/settings/pages), select **Deploy from a branch**, **main**, and **/(root)**. This repository includes `.nojekyll` to serve the generated HTML directly.
+
+Once Pages finishes its first build, open [the Explorers website](https://amham2018.github.io/Explorers/) and check that the library and an explorer load. Set the repository homepage to that address.
 
 ## Regression checks
 

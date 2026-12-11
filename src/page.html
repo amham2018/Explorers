@@ -54,6 +54,23 @@
         <div class="share"><button id="copy" type="button">Copy scenario link</button><output id="copy-status" aria-live="polite"></output></div>
       </aside>
       <div class="results">
+        <section class="panel analysis-tools" aria-labelledby="analysis-title">
+          <div class="panel-heading"><h2 id="analysis-title">Scenario lab</h2></div>
+          <div class="scenario-actions">
+            <button id="pin-baseline" type="button">Pin current as baseline</button>
+            <button id="restore-baseline" type="button" class="quiet" disabled>Restore baseline</button>
+            <button id="clear-baseline" type="button" class="quiet" disabled>Clear baseline</button>
+          </div>
+          <output id="baseline-status" aria-live="polite"></output>
+          <details id="sensitivity">
+            <summary>Parameter sensitivity</summary>
+            <div class="sweep-controls">
+              <label>Sweep input<select id="sweep-input"></select></label>
+              <label>Measure output<select id="sweep-metric"></select></label>
+            </div>
+            <div id="sweep-chart"></div>
+          </details>
+        </section>
         <div id="charts"></div>
         <details class="panel method">
           <summary>Model and assumptions</summary>

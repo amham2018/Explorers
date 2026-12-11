@@ -310,3 +310,192 @@ model('avo-inversion-design',4,'AVO Angle Coverage and Uncertainty','Estimate id
  const uncertainty=stats(p.far);
  return chart('Maximum angle (°)','Coefficient standard error',[series('Intercept',p.near+1,55,f=>stats(f)[0]),series('Gradient',p.near+1,55,f=>stats(f)[1])],[stat('Intercept SE',uncertainty[0]),stat('Gradient SE',uncertainty[1]),stat('Angle span',p.far-p.near,'°')]);
 },'Two-term linear inversion R=A+B sin²θ. Standard errors come from σ²(XᵀX)⁻¹, assuming independent equal-variance errors and known angles. No amplitude modeling error is included.',seg);
+
+// Advanced acquisition, processing and interpretation
+model('dual-sensor-noise',0,'OBN Dual-Sensor Noise and Leakage','Compare fixed PZ summation with minimum-noise weights under calibration error.',[
+ control('pz','Vertical sensor gain error','%',-40,40,1,15),control('delay','Vertical sensor timing error','ms',-12,12,.25,2),control('pressure','Pressure noise RMS','',.01,.5,.01,.12),control('vertical','Vertical noise RMS','',.01,.5,.01,.22),control('corr','Noise correlation','',-.9,.9,.05,.25),control('depth','Water depth','m',50,2500,25,250)
+],p=>{
+ const np=p.pressure**2,nz=p.vertical**2,c=p.corr*p.pressure*p.vertical;
+ const wp=(nz-c)/(np+nz-2*c);
+ const leakage=(f,w)=>{
+  const phase=2*Math.PI*f*p.delay/1000, gain=1+p.pz/100;
+  return Math.hypot(w-(1-w)*gain*Math.cos(phase),(1-w)*gain*Math.sin(phase))
+     *Math.abs(Math.sin(2*Math.PI*f*p.depth/1500));
+ };
+ return chart('Frequency (Hz)','Downgoing residual (dB)',[
+  series('Equal weights',0,120,f=>db(leakage(f,.5))),
+  series('Minimum noise weights',0,120,f=>db(leakage(f,wp)))
+ ],[stat('Pressure weight',wp),stat('Weighted noise RMS',Math.sqrt(wp**2*np+(1-wp)**2*nz+2*wp*(1-wp)*c)),stat('Equal-weight noise RMS',Math.sqrt((np+nz+2*c)/4))]);
+},'Unit-sum generalized least-squares weights minimize output noise variance for a real, frequency-independent noise covariance. The modeled residual combines receiver gain and phase mismatch with a normalized water-column reverberation proxy. Minimum-noise weighting does not impose downgoing cancellation.',seg);
+
+model('regularized-deghosting',1,'Regularized Marine Deghosting','Quantify notch recovery, inverse gain and noise amplification under depth mismatch.',[
+ control('depth','True receiver depth','m',2,45,.5,12),control('error','Assumed depth error','%',-35,35,1,8),control('angle','Emergence angle','°',0,65,1,25),control('speed','Water velocity','m/s',1420,1580,5,1500),control('loading','Diagonal loading','',.001,.3,.001,.035)
+],p=>{
+ const delay=2*p.depth*Math.cos(p.angle*rad)/p.speed;
+ const terms=f=>{
+  const a=2*Math.PI*f*delay,b=a*(1+p.error/100);
+  const trueGain=2*Math.abs(Math.sin(a/2)), modelGain=2*Math.abs(Math.sin(b/2));
+  const inverse=modelGain/(modelGain**2+p.loading);
+  return [trueGain,trueGain*inverse,inverse];
+ };
+ return [
+  chart('Frequency (Hz)','Transfer magnitude (dB)',[
+   series('Ghost response',0,180,f=>db(terms(f)[0])),series('Recovered signal',0,180,f=>db(terms(f)[1])),series('Ideal recovery',0,180,()=>0)
+  ],[stat('First true notch',1/delay,'Hz'),stat('First assumed notch',1/(delay*(1+p.error/100)),'Hz')],{title:'Signal recovery'}),
+  chart('Frequency (Hz)','Noise gain (dB)',[series('Inverse-filter gain',0,180,f=>db(terms(f)[2]))],
+   [stat('Analytical gain ceiling',db(1/(2*Math.sqrt(p.loading))),'dB')],{title:'Noise amplification'})
+ ];
+},'For a pressure ghost H=1−exp(−iωτ), the stabilized inverse is Ĥ*/(|Ĥ|²+λ). This model shows the magnitude of H times that inverse and the corresponding noise gain. Exact notch energy remains unresolved.',seg);
+
+model('backus-vti',3,'Backus VTI and Directional Velocity','Upscale two alternating isotropic layers and solve the VTI Christoffel eigenproblem.',[
+ control('vp1','Layer 1 Vp','m/s',2000,5000,25,3000),control('vs1','Layer 1 Vs / Vp','',.3,.65,.01,.52),control('rho1','Layer 1 density','g/cm³',1.8,3,.02,2.25),control('vp2','Layer 2 Vp','m/s',2000,5500,25,4200),control('vs2','Layer 2 Vs / Vp','',.3,.65,.01,.56),control('rho2','Layer 2 density','g/cm³',1.8,3,.02,2.55),control('share','Layer 2 fraction','%',0,100,1,45)
+],p=>{
+ const f=p.share/100, mean=(a,b)=>mix(a,b,f);
+ const a=p.rho1*p.vp1**2,b=p.rho2*p.vp2**2;
+ const m=a*p.vs1**2,n=b*p.vs2**2,L=a-2*m,M=b-2*n;
+ const c33=1/mean(1/a,1/b),c44=1/mean(1/m,1/n),c66=mean(m,n);
+ const coupling=mean(L/a,M/b),c13=c33*coupling,c11=mean(a-L*L/a,b-M*M/b)+c33*coupling**2;
+ const rho=mean(p.rho1,p.rho2);
+ const modes=angle=>{
+  const s=Math.sin(angle*rad),c=Math.cos(angle*rad);
+  const u=c11*s*s+c44*c*c,v=c44*s*s+c33*c*c;
+  const d=Math.hypot(u-v,2*(c13+c44)*s*c);
+  return [Math.sqrt((u+v+d)/(2*rho)),Math.sqrt((u+v-d)/(2*rho)),Math.sqrt((c66*s*s+c44*c*c)/rho)];
+ };
+ const epsilon=(c11-c33)/(2*c33),gamma=(c66-c44)/(2*c44);
+ const delta=((c13+c44)**2-(c33-c44)**2)/(2*c33*(c33-c44));
+ return chart('Phase angle from vertical (°)','Phase velocity (m/s)', ['qP','qSV','SH'].map((name,i)=>series(name,0,90,a=>modes(a)[i])),
+ [stat('Thomsen ε',epsilon),stat('Thomsen δ',delta),stat('Thomsen γ',gamma),stat('Vertical qP',modes(0)[0],'m/s')]);
+},'Backus averaging assumes horizontal layers thin relative to wavelength. The symmetric Christoffel matrix gives qP, qSV and SH phase velocities. The calculation does not approximate phase velocity with weak-anisotropy kinematics.','https://doi.org/10.1029/JZ067i011p04427');
+
+model('vti-moveout',2,'VTI Nonhyperbolic Moveout','Estimate long-offset residuals from a VTI perturbation and compare them against hyperbolic moveout.',[
+ control('time','Two-way zero-offset time','s',.4,4,.05,1.5),control('velocity','NMO velocity','m/s',1500,5000,25,2550),control('eta','Anellipticity η','',0,.4,.005,.12),control('offset','Maximum offset','m',500,11000,100,6000),control('frequency','Dominant frequency','Hz',10,80,1,30)
+],p=>{
+ const t=x=>{const q=(x/p.velocity)**2,t0=p.time**2;return Math.sqrt(t0+q-2*p.eta*q*q/(t0+(1+2*p.eta)*q));};
+ const residual=x=>1000*(t(x)-trueTime(x,p.time,p.velocity));
+ const quarter=250/p.frequency;
+ return chart('Offset (m)','Residual moveout (ms)',[series('VTI − hyperbolic',0,p.offset,residual),series('−¼ dominant period',0,p.offset,()=>-quarter)],
+ [stat('Far-offset residual',residual(p.offset),'ms'),stat('Far-offset phase error',.36*p.frequency*residual(p.offset),'°')]);
+},'Uses the Alkhalifah–Tsvankin rational nonhyperbolic approximation for horizontally layered VTI media. The phase metric is signed and unwrapped. The quarter period is a coherency reference.','https://doi.org/10.1190/1.1443888');
+
+model('q-compensation',1,'Constant-Q Dispersion and Stabilized Compensation','Separate attenuation, phase dispersion and amplification limits for inverse-Q processing.',[
+ control('q','Quality factor Q','',12,200,1,65),control('time','Propagation time','s',.2,4,.05,1.8),control('ref','Phase reference frequency','Hz',10,80,1,30),control('cap','Compensation gain cap','dB',3,45,1,18)
+],p=>{
+ const loss=f=>20/Math.log(10)*Math.PI*f*p.time/p.q;
+ const phase=f=>360*f*p.time*Math.log(f/p.ref)/(Math.PI*p.q);
+ return [
+  chart('Frequency (Hz)','Amplitude (dB)',[series('Propagated signal',2,150,f=>-loss(f)),series('Capped inverse gain',2,150,f=>Math.min(loss(f),p.cap)),
+   series('Residual attenuation',2,150,f=>Math.min(loss(f),p.cap)-loss(f))],
+   [stat('Gain-cap frequency',p.cap/loss(1),'Hz'),stat('Residual attenuation at 80 Hz',Math.min(loss(80),p.cap)-loss(80),'dB')],{title:'Amplitude and noise gain'}),
+  chart('Frequency (Hz)','Relative unwrapped phase (°)',[series('Dispersive term',2,150,phase)],
+   [stat('Phase at 80 Hz',phase(80),'°')],{title:'Weak-loss phase dispersion'})
+ ];
+},'Uses exp(−πft/Q) for amplitude and the first-order constant-Q log-frequency phase term under an exp(−iωt) propagation convention. Gain is capped independently of phase. The residual is the recovered amplitude relative to the input.','https://doi.org/10.1029/JB084iB09p04737');
+
+model('fwi-cycle-skipping',2,'FWI Misfit and Cycle Skipping','Inspect how bandwidth and low-frequency content modify time-shift objective minima.',[
+ control('low','Low-band center','Hz',2,20,.5,5),control('high','High-band center','Hz',20,65,1,28),control('share','Low-band energy','%',0,100,1,30),control('band','Fractional Gaussian bandwidth','%',5,55,1,18),control('shift','Trial residual shift','ms',-350,350,1,55)
+],p=>{
+ const corr=(f,ms)=>Math.cos(2*Math.PI*f*ms/1000)*Math.exp(-.5*(2*Math.PI*f*p.band/100*ms/1000)**2);
+ const high=x=>1-corr(p.high,x),combined=x=>mix(high(x),1-corr(p.low,x),p.share/100);
+ return chart('Time-shift error (ms)','Normalized least-squares objective',[
+   series('High band',-350,350,high),series('Combined bands',-350,350,combined),
+   {name:'Trial residual',points:[[p.shift,combined(p.shift)]],scatter:true}
+ ],[stat('Trial objective',combined(p.shift)),stat('High-band half period',500/p.high,'ms'),stat('Low-band half period',500/p.low,'ms')]);
+},'A pure time shift of an energy-normalized waveform gives misfit 1−autocorrelation. Gaussian spectral lobes yield Gaussian-enveloped cosines. This is a single-arrival objective experiment and omits wave-equation modeling and multipathing.',seg);
+
+model('avo-posterior',4,'Bayesian AVO Intercept and Gradient','Inspect posterior trade-offs under correlated angle noise and a geological prior.',[
+ control('near','Near angle','°',0,20,1,5),control('far','Far angle','°',22,55,1,38),control('samples','Angle samples','',4,41,1,17),control('noise','Amplitude noise SD','',.005,.1,.005,.025),control('rho','Adjacent noise correlation','',0,.95,.05,.45),control('prior','Gradient prior SD','',.02,.6,.01,.2),control('bias','Far-angle amplitude bias','',-.1,.1,.005,.025)
+],p=>{
+ let aa=1/.15**2,ab=0,bb=1/p.prior**2,ay=0,by=0,previousX=0,previousY=0;
+ for(let i=0;i<p.samples;i++){
+  const x=Math.sin(rad*mix(p.near,p.far,i/(p.samples-1)))**2;
+  const y=-.08+.23*x+p.bias*(i/(p.samples-1))**2;
+  const a=i?1-p.rho:1,b=i?x-p.rho*previousX:x,data=i?y-p.rho*previousY:y;
+  const scale=1/(p.noise**2*(i?1-p.rho**2:1));
+  aa+=scale*a*a;ab+=scale*a*b;bb+=scale*b*b;ay+=scale*a*data;by+=scale*b*data;
+  previousX=x;previousY=y;
+ }
+ const det=aa*bb-ab**2,A=(bb*ay-ab*by)/det,B=(aa*by-ab*ay)/det;
+ const u=Math.sqrt(bb/det),v=-ab/(det*u),w=Math.sqrt(1/bb);
+ const ellipse=sample(0,2*Math.PI,t=>t,120).map(([t])=>[A+Math.sqrt(5.991)*u*Math.cos(t),B+Math.sqrt(5.991)*(v*Math.cos(t)+w*Math.sin(t))]);
+ return chart('Intercept A','Gradient B',[
+   {name:'95% joint credible contour',points:ellipse},{name:'Posterior mean',points:[[A,B]],scatter:true},
+   {name:'Synthetic truth',points:[[-.08,.23]],scatter:true}
+ ],[stat('Posterior intercept',A),stat('Posterior gradient',B),stat('Gradient SD',Math.sqrt(aa/det)),stat('Posterior correlation',-ab/Math.sqrt(aa*bb))]);
+},'Gaussian two-term AVO with AR(1) noise, whitened by first differences and weighted by the innovation variance. Priors are zero-centered and independent, with intercept SD 0.15. The 95% ellipse is conditional on the model and excludes the imposed systematic bias from its noise term.',seg);
+
+model('stratified-ray-tracing',0,'Stratified Water-Column Ray Tracing','Trace a refracted source-to-node ray and quantify timing error from a straight-path assumption.',[
+ control('depth','Node depth','m',100,4000,50,1500),control('offset','Maximum offset','m',100,5000,100,3500),control('top','Surface velocity','m/s',1450,1570,1,1500),control('gradient','Vertical velocity gradient','m/s/km',-55,55,1,25)
+],p=>{
+ const speed=z=>p.top+p.gradient*z/1000;
+ const dz=p.depth/64, speeds=Array.from({length:64},(_,i)=>speed(dz*(i+.5)));
+ const upper=.99999999/Math.max(...speeds);
+ const trace=(parameter,geometry=false)=>{
+  let x=0,t=0;
+  const points=[[0,0]];
+  for(const [i,v] of speeds.entries()){
+   const s=parameter*v,c=Math.sqrt(1-s*s);
+   x+=dz*s/c;t+=dz/(v*c);
+   if(geometry)points.push([x,-(i+1)*dz]);
+  }
+  return {x,t,points};
+ };
+ const traceOffset=(x,geometry=false)=>{
+  if(x===0)return trace(0,geometry);
+  let lo=0,hi=upper;
+  for(let i=0;i<33;i++){
+   const mid=(lo+hi)/2;
+   if(trace(mid).x<x)lo=mid;else hi=mid;
+  }
+  return trace((lo+hi)/2,geometry);
+ };
+ const end=traceOffset(p.offset,true), reference=x=>Math.hypot(x,p.depth)/speed(p.depth/2);
+ return [
+  chart('Horizontal distance (m)','Depth below sea surface (m)',[{name:'Refracted ray',points:end.points},series('Straight ray',0,p.offset,x=>-p.depth*x/p.offset)],
+   [stat('Refracted travel time',end.t,'s'),stat('Straight-reference travel time',reference(p.offset),'s')],{title:'Ray geometry'}),
+  chart('Offset (m)','Timing residual (ms)',[{name:'Refracted − straight reference',points:sample(0,p.offset,x=>1000*(traceOffset(x).t-reference(x)),40)}],
+   [stat('Far-offset residual',1000*(end.t-reference(p.offset)),'ms')],{title:'Residual versus offset'})
+ ];
+},'Conserved horizontal slowness and Snell’s law across 64 constant-speed sublayers. The solver finds a monotonic transmitted ray by bisection. The straight reference uses the midpoint speed. Reflections and turning branches are omitted.',seg);
+
+model('layered-reverberation',1,'Layered Reflection and Internal Multiples','Compare the full normal-incidence slab response against a primary-only approximation.',[
+ control('top','Upper impedance','MRayl',2,15,.1,4.5),control('layer','Layer impedance','MRayl',2,15,.1,8),control('base','Lower impedance','MRayl',2,18,.1,5),control('thickness','Layer thickness','m',2,180,1,25),control('velocity','Layer velocity','m/s',1400,5500,25,2700),control('q','Layer quality factor','',15,300,1,80)
+],p=>{
+ const r01=ref(p.top,p.layer),r12=ref(p.layer,p.base),tau=2*p.thickness/p.velocity;
+ const response=f=>{
+  const a=2*Math.PI*f*tau, attenuation=Math.exp(-Math.PI*f*tau/p.q);
+  const x=r12*attenuation*Math.cos(a),y=-r12*attenuation*Math.sin(a);
+  const d=1+r01*x,e=r01*y;
+  const full=Math.hypot(r01+x,y)/Math.hypot(d,e);
+  const primary=Math.hypot(r01+(1-r01*r01)*x,(1-r01*r01)*y);
+  return [full,primary];
+ };
+ return chart('Frequency (Hz)','Reflection magnitude',[
+   series('Including internal multiples',0,160,f=>response(f)[0]),series('Primary only',0,160,f=>response(f)[1])
+ ],[stat('Layer two-way time',1000*tau,'ms'),stat('Fringe spacing',1/tau,'Hz'),
+    stat('Full reflection at 40 Hz',response(40)[0]),stat('Primary reflection at 40 Hz',response(40)[1])]);
+},'The pressure reflection coefficient is (r₀₁ + r₁₂z)/(1 + r₀₁r₁₂z), with two-way propagation z = exp(−iωτ−πfτ/Q). The primary approximation keeps the top reflection and the first transmitted base reflection. The loss term omits phase dispersion.',seg);
+
+model('co2-rock-physics',4,'CO₂ Substitution and Seismic Detectability','Evaluate acoustic impedance and Vp/Vs sensitivity to CO₂ saturation and mixing geometry.',[
+ control('por','Porosity','%',8,36,1,24),control('frame','Dry bulk modulus','GPa',4,24,.5,9),control('shear','Dry shear modulus','GPa',3,18,.5,7),control('brine','Brine modulus','GPa',2,3,.05,2.5),control('co2','CO₂ modulus','GPa',.03,.25,.005,.08),control('sat','CO₂ saturation','%',0,100,1,30)
+],p=>{
+ const phi=p.por/100, mineral=37, fluidCO2Density=.65, brineDensity=1.03;
+ const saturated=fluid=>p.frame+(1-p.frame/mineral)**2/
+   (phi/fluid+(1-phi)/mineral-p.frame/mineral**2);
+ const bounds=s=>{
+  const rho=(1-phi)*2.65+phi*mix(brineDensity,fluidCO2Density,s);
+  const uniform=saturated(1/mix(1/p.brine,1/p.co2,s));
+  const patchy=1/mix(1/(saturated(p.brine)+4*p.shear/3),1/(saturated(p.co2)+4*p.shear/3),s)-4*p.shear/3;
+  return [uniform,patchy].map(k=>{const [vp,vs]=velocity(k,p.shear,rho);return {ai:rho*vp,ratio:vp/vs};});
+ };
+ const initial=bounds(0)[0].ai, metric=(s,i)=>100*(bounds(s/100)[i].ai/initial-1);
+ return [
+  chart('CO₂ saturation (%)','Acoustic impedance change (%)',[
+   series('Uniform fluid mixing',0,100,s=>metric(s,0)),series('Patchy limit',0,100,s=>metric(s,1))
+  ],[stat('Uniform ΔAI',metric(p.sat,0),'%'),stat('Patchy ΔAI',metric(p.sat,1),'%')],{title:'Impedance contrast relative to brine'}),
+  chart('CO₂ saturation (%)','Vp/Vs',[
+   series('Uniform fluid mixing',0,100,s=>bounds(s/100)[0].ratio),series('Patchy limit',0,100,s=>bounds(s/100)[1].ratio)
+  ],[stat('Baseline Vp/Vs',bounds(0)[0].ratio),stat('Uniform Vp/Vs',bounds(p.sat/100)[0].ratio),
+  stat('Patchy Vp/Vs',bounds(p.sat/100)[1].ratio)],{title:'Elastic ratio'})
+ ];
+},'Gassmann fluid substitution with fixed quartz mineral modulus, frame moduli and fluid densities. Wood mixing gives the uniform limit. Hill averaging of the saturated P-wave moduli gives a patchy limit at constant shear modulus. Pressure and temperature dependence are not simulated.',seg);

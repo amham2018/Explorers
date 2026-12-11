@@ -1,6 +1,6 @@
 # Seismic Explorers user guide
 
-[Open Seismic Explorers](https://amham2018.github.io/SeisModel-Studio/explorers/) in your browser. The calculations and charts run in the browser. Source references and the original Ghost and PZ explorers open as external links.
+Open Seismic Explorers in your browser. See [GitHub Pages deployment](deployment.md#github-pages) for the site address. The calculations and charts run in the browser. Source references and the original Ghost and PZ explorers open as external links.
 
 ## Find and use an explorer
 
@@ -11,6 +11,15 @@
 5. Select **Export CSV** on a plot to save its series, axis values, and units. Export each plot individually when an explorer has more than one chart.
 
 Use **Copy scenario link** to share the current explorer and edited values.
+
+## Compare scenarios and sweep inputs
+
+1. Set your reference inputs and select **Pin current as baseline**. Dashed curves and outlined points show the baseline. Each comparable numeric metric includes its baseline and signed change.
+2. Change one or more parameters. Select **Restore baseline** to restore its inputs, or **Clear baseline** to remove the comparison. The baseline stays available when switching explorers in the current browser tab.
+3. Open **Parameter sensitivity**. Select an input and an output metric. The chart samples up to 41 valid input steps across the model range with all other inputs fixed. The marker shows the current scenario. Gaps indicate undefined outputs.
+4. Use **Export CSV** on either plot. A chart with an active comparison includes both sets of curves. A sensitivity export includes the sweep and current-input marker.
+
+A pinned baseline stays in the current tab. **Copy scenario link** shares the current input settings.
 
 ## Worked examples
 
