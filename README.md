@@ -1,6 +1,6 @@
 # Seismic Explorers
 
-[Explorers website deployment](docs/deployment.md) · [User guide](docs/guide.md) · [Explorer reference](docs/catalog.md)
+[Launch Seismic Explorers](https://amham2018.github.io/Explorers/) · [User guide](docs/guide.md) · [Explorer reference](docs/catalog.md)
 
 Interactive synthetic models for OBN acquisition, seismic processing, seismic imaging, rock physics and reservoir characterization. The collection follows the visual and interaction patterns of [OBN Ghost Explorer](https://amham2018.github.io/OBN-Ghost-Explorer/) and [OBN PZ Explorer](https://amham2018.github.io/OBN-PZ-Explorer/). Those two original explorers are linked from the collection.
 

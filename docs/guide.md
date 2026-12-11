@@ -1,6 +1,6 @@
 # Seismic Explorers user guide
 
-Open Seismic Explorers in your browser. See [GitHub Pages deployment](deployment.md#github-pages) for the site address. The calculations and charts run in the browser. Source references and the original Ghost and PZ explorers open as external links.
+[Open Seismic Explorers](https://amham2018.github.io/Explorers/) in your browser. The calculations and charts run in the browser. Source references and the original Ghost and PZ explorers open as external links.
 
 ## Find and use an explorer
 
