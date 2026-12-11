@@ -1,0 +1,73 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="description" content="Interactive seismic modeling tools for OBN acquisition, processing, imaging, rock physics and reservoirs.">
+<title>Seismic Explorers</title>
+<style>/* EXPLORER_STYLES */</style>
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+<header class="topbar">
+  <div class="shell topbar-inner">
+    <a class="brand" href="#"><span class="brandmark" aria-hidden="true">∿</span> Seismic Explorers</a>
+    <nav aria-label="Reference explorers">
+      <a href="https://amham2018.github.io/OBN-Ghost-Explorer/">Ghost 3D</a>
+      <a href="https://amham2018.github.io/OBN-PZ-Explorer/">OBN PZ</a>
+      <a href="https://github.com/amham2018/Explorers">GitHub</a>
+    </nav>
+  </div>
+</header>
+<main class="shell" id="main">
+  <section id="library" aria-labelledby="library-title">
+    <div class="intro">
+      <div>
+        <h1 id="library-title">Seismic Explorers</h1>
+        <p>Interactive synthetic models for ocean-bottom acquisition, processing, imaging, rock physics, and reservoir characterization.</p>
+      </div>
+      <a class="button offline" href="index.html" download="Seismic-Explorers.html">Download offline edition</a>
+    </div>
+    <div class="catalog-controls">
+      <div id="category-filters" class="filters" aria-label="Filter by subject"></div>
+      <label class="search">Find an explorer<input id="search" type="search" placeholder="Try AVO or wavelet"></label>
+    </div>
+    <p class="catalog-count" id="catalog-count" role="status"></p>
+    <div id="catalog"></div>
+  </section>
+  <section id="explorer" aria-labelledby="explorer-title" hidden>
+    <div class="intro explorer-intro">
+      <div>
+        <a class="back" href="#">All explorers</a>
+        <p class="category" id="explorer-category"></p>
+        <h1 id="explorer-title" tabindex="-1"></h1>
+        <p id="explorer-description"></p>
+      </div>
+      <label class="picker">Open another explorer<select id="explorer-picker"></select></label>
+    </div>
+    <div class="workspace">
+      <aside class="panel parameters" aria-labelledby="parameters-title">
+        <div class="panel-heading">
+          <h2 id="parameters-title">Parameters</h2>
+          <button id="reset" class="quiet" type="button">Reset</button>
+        </div>
+        <div id="controls"></div>
+        <div class="share"><button id="copy" type="button">Copy scenario link</button><output id="copy-status" aria-live="polite"></output></div>
+      </aside>
+      <div class="results">
+        <div id="charts"></div>
+        <details class="panel method">
+          <summary>Model and assumptions</summary>
+          <p id="method-text"></p>
+          <a id="method-source" target="_blank" rel="noopener">Technical reference</a>
+        </details>
+      </div>
+    </div>
+  </section>
+  <noscript>Enable JavaScript to use the interactive seismic models.</noscript>
+</main>
+<footer class="shell">Ameur Hamdane · Standalone synthetic seismic models</footer>
+<script>/* EXPLORER_MODELS */</script>
+<script>/* EXPLORER_APP */</script>
+</body>
+</html>
