@@ -1,6 +1,6 @@
 # Seismic Explorers
 
-[Open the live collection](https://amham2018.github.io/Explorers/)
+[Download the standalone collection](https://github.com/amham2018/Explorers/releases/latest/download/Seismic-Explorers.html)
 
 Standalone, interactive synthetic models for OBN acquisition, seismic processing, seismic imaging, rock physics and reservoir characterization. The collection follows the visual and interaction patterns of [OBN Ghost Explorer](https://amham2018.github.io/OBN-Ghost-Explorer/) and [OBN PZ Explorer](https://amham2018.github.io/OBN-PZ-Explorer/). Those two original explorers are linked from the collection.
 
@@ -10,4 +10,8 @@ These tools use simplified physical models or synthetic data. Each explorer docu
 
 ## Build
 
-Run `node scripts/build.mjs` to regenerate `index.html` from the editable sources in `src/`. GitHub Pages serves the repository root from `main`.
+Run `node scripts/build.mjs` to regenerate `index.html` from the editable sources in `src/`. The built HTML is the release asset. To serve it with GitHub Pages, select the root of `main` as the Pages source.
+
+## Checks
+
+Run `node tests/models.mjs` for the numerical checks. Run `node tests/browser.mjs` with Playwright and its Chromium browser installed for the UI checks.

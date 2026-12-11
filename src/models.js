@@ -100,7 +100,13 @@ model('radon',1,'Parabolic Radon Discrimination','Compare primary and multiple t
 
 model('trace-mix',1,'Trace Mixing and Dip','Measure how a centered stack of neighboring traces suppresses or reverses dipping energy.',[
  control('dip','Event slope','ms/trace',0,15,.1,4),control('radius','Neighbors on each side','traces',1,12,1,3),control('focus','Frequency of interest','Hz',3,100,1,35)
-],p=>{const n=2*p.radius+1,gain=f=>sinc(Math.PI*f*p.dip*n/1000)/sinc(Math.PI*f*p.dip/1000);
+],p=>{const n=2*p.radius+1;
+const gain=f=>{
+    const phase=2*Math.PI*f*p.dip/1000;
+    let sum=1;
+    for(let offset=1;offset<=p.radius;offset++)sum+=2*Math.cos(offset*phase);
+    return sum/n;
+};
 return chart('Frequency (Hz)','Signed amplitude',[series('Centered equal-weight mix',0,120,gain),series('Unmixed',0,120,()=>1)],[stat('Trace count',n),stat('Selected gain',gain(p.focus)),stat('First null',p.dip?1000/(n*p.dip):'—','Hz')]);},
 'The response is the average of symmetric phase shifts caused by event slope. Negative response means polarity reversal. At zero slope the gain stays one.',seg);
 
@@ -186,7 +192,7 @@ model('critical-angle',3,'Critical Angle and Acoustic Reflectivity','Compare pre
  control('upper','Upper Vp','m/s',1400,4600,20,2000),control('lower','Lower Vp','m/s',1400,5200,20,3000),control('rho1','Upper density','g/cm³',1,3,.02,1.95),control('rho2','Lower density','g/cm³',1,3,.02,2.4)
 ],p=>{const z1=p.upper*p.rho1,z2=p.lower*p.rho2;const r=a=>{const c=Math.cos(a*rad),q=1-(p.lower/p.upper*Math.sin(a*rad))**2;
 if(q>=0)return [ref(z1*Math.sqrt(q),z2*c),0];const u=z2*c,v=z1*Math.sqrt(-q);return [(u*u-v*v)/(u*u+v*v),-2*u*v/(u*u+v*v)];};const critical=p.lower>p.upper?Math.asin(p.upper/p.lower)/rad:null;
-return [chart('Incidence angle (°)','Reflection magnitude',[series('Magnitude',0,89,a=>Math.hypot(...r(a)))],[stat('Normal incidence',r(0)[0]),stat('Critical angle',critical??'None','°')]),chart('Incidence angle (°)','Wrapped phase (°)',[{name:'Reflection phase',points:sample(0,89,a=>Math.hypot(...r(a))<1e-8?null:Math.atan2(r(a)[1],r(a)[0])/rad),scatter:true}],[])];},
+return [chart('Incidence angle (°)','Reflection magnitude',[series('Magnitude',0,89,a=>Math.hypot(...r(a)))],[stat('Normal incidence',r(0)[0]),stat('Critical angle',critical??'None','°')]),chart('Incidence angle (°)','Wrapped phase (°)',[{name:'Reflection phase',points:sample(0,89,a=>Math.hypot(...r(a))<1e-8?null:Math.atan2(r(a)[1],r(a)[0])/rad),scatter:true}],[],{emptyMessage:'Reflection phase is undefined at zero amplitude.'})];},
 'Exact fluid–fluid plane-wave pressure reflection using normal acoustic impedances and complex transmitted cosine beyond the critical angle.',seg);
 
 model('effective-pressure',3,'Effective Stress and Velocity','Explore how pore pressure and compliant contacts influence dry-frame velocity.',[

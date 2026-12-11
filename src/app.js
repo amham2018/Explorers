@@ -261,6 +261,10 @@ function renderPlot(result,index,total){
             drawing.append(svg('path',{d:path,fill:'none',stroke:color,'stroke-width':2,'stroke-linejoin':'round'}));
         }
     }
+    if(!all.length&&result.emptyMessage){
+        drawing.append(svg('text',{x:(xStart+xEnd)/2,y:(yStart+yEnd)/2,'text-anchor':'middle',
+            'font-size':11,fill:'#4b6175'},result.emptyMessage));
+    }
     const cursor=svg('path',{stroke:'#60768a','stroke-dasharray':'3 3'});
     const point=svg('circle',{r:4,fill:'#172c42',stroke:'#fff','stroke-width':1});
     drawing.append(cursor,point);
