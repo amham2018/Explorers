@@ -9,13 +9,11 @@ node scripts/build.mjs
 node scripts/build.mjs --check
 ```
 
-Commit the edited sources and generated HTML together. A tagged GitHub release includes the standalone HTML and this documentation in its automatic source archive. Check that the release ZIP contains the intended `index.html` before sharing it.
+Commit the edited sources and generated HTML together.
 
 ## GitHub Pages
 
-In **Settings → Pages**, set the build source to **Deploy from a branch**, then select **main** and **/(root)**. The root contains `.nojekyll` so GitHub Pages can serve the static HTML directly. Once GitHub reports a successful deployment, open the URL shown in Pages settings and check that the library and an explorer load.
-
-The [repository's Pages settings](https://github.com/amham2018/Explorers/settings/pages) require an account or integration with permission to configure Pages. The [GitHub release](https://github.com/amham2018/Explorers/releases/latest) is the offline distribution path.
+The [official website](https://amham2018.github.io/SeisModel-Studio/explorers/) is published from `explorers/index.html` on the `main` branch of [SeisModel Studio](https://github.com/amham2018/SeisModel-Studio). After rebuilding this repository's `index.html`, update that copy in the publishing repository and commit it to `main`. Wait for the Pages deployment and check the library and an explorer on the live site.
 
 ## Regression checks
 

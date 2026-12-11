@@ -1,6 +1,6 @@
 # Seismic Explorers user guide
 
-[Download the latest release](https://github.com/amham2018/Explorers/releases/latest) and extract **Source code (zip)**. Open `index.html` from the extracted folder in a current browser. The calculations and charts run in the browser. Source references and the original Ghost and PZ explorers open as external links.
+[Open Seismic Explorers](https://amham2018.github.io/SeisModel-Studio/explorers/) in your browser. The calculations and charts run in the browser. Source references and the original Ghost and PZ explorers open as external links.
 
 ## Find and use an explorer
 
@@ -10,7 +10,7 @@
 4. Open **Model and assumptions** to see the equations or simplifications that apply to that explorer. Select **Reset** to restore its example inputs.
 5. Select **Export CSV** on a plot to save its series, axis values, and units. Export each plot individually when an explorer has more than one chart.
 
-Use **Copy scenario link** to share the current explorer and edited values. A link beginning with `file:` points to your local copy. To share an offline scenario, send the HTML and the portion of the copied link beginning with `#`. For example, append `#thin-bed?thickness=30` to the address of the same local HTML file.
+Use **Copy scenario link** to share the current explorer and edited values.
 
 ## Worked examples
 
